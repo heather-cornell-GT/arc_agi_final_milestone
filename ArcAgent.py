@@ -45,7 +45,8 @@ class ArcAgent:
             #final milestone additions
             "symmetry_up_and_down",
             "hollow_out_shape",
-            "dilate_pixel"
+            "dilate_pixel",
+            "connect_same_row", "connect_same_column", "connect_same_row_column"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -694,3 +695,9 @@ class ArcAgent:
             result[top:bottom, left:right] = grid[row, col]
         self.log(f"dilate: background {background}, grew {len(pixels_in_grid)} pixel(s) into 3x3 blocks")
         return result
+
+    def connect_same_color_pixels_in_row_or_column(self, grid, mode):
+        background = self.background(grid)
+        result = grid.copy() ##same code from previous functiuon
+
+        lines_in_new_grid = []
