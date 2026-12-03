@@ -43,7 +43,8 @@ class ArcAgent:
             "outline_closed",
 
             #final milestone additions
-            "symmetry_up_and_down"
+            "symmetry_up_and_down",
+            "hollow_out_shape"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -107,7 +108,13 @@ class ArcAgent:
                     if answer is not None:
                         answer = self.change_out_colors(answer, color_map)
                         self.add_answer(predictions, answer)
-
+        self.current_rule = "result"
+        if not predictions:
+            self.log("NO rule worked -> returning an empty list")
+        else:
+            self.log(f"returning {min(len(predictions), 3)} prediction(s) out of {len(predictions)} candidate(s)")
+            for i, answer in enumerate(predictions[:3]):
+                self.log(f"prediction {i + 1}:\n{answer}")
         return predictions[:3]
 
     def apply_rule(self, rule_name, grid):
@@ -650,4 +657,5 @@ class ArcAgent:
         result = grid.copy()
         empty_pixels_on_new_half = (result == background) & (mirrored_input_grid != background)
         result[empty_pixels_on_new_half] = mirrored_input_grid[empty_pixels_on_new_half]
+        self.log(f"complete_symmetry: background {background}, filled {int(empty_pixels_on_new_half.sum())} empty cell(s) from the mirror")
         return result
