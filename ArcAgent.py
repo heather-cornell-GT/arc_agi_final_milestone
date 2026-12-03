@@ -170,6 +170,8 @@ class ArcAgent:
             return self.hollow_out_shape(grid)
         if rule_name == "dilate_pixel":
             return self.dilate_pixel(grid)
+        if rule_name.startswith("connect_same_"):
+            return self.connect_same_color_pixels_in_row_or_column(grid, rule_name.replace("connect_same_", ""))
 
         return None
 
@@ -699,5 +701,14 @@ class ArcAgent:
     def connect_same_color_pixels_in_row_or_column(self, grid, mode):
         background = self.background(grid)
         result = grid.copy() ##same code from previous functiuon
-
+        rows, cols = grid.shape
         lines_in_new_grid = []
+        if "r" in mode:
+            for r in range(rows):
+                colored = np.nonzero(grid[r, :] != background)[0]  # olumns of the colored cells in row r
+                for i in range(len(colored) - 1):
+                    start, end = colored[i], colored[i + 1]
+                    if grid[r, start] == grid[r, end] and end - start > 1:
+                        result[r, start + 1:end] = grid[r, start]  ##fill the gap in the result
+
+        return result
