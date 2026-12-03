@@ -164,6 +164,8 @@ class ArcAgent:
             return self.outline_closed_shapes_in_grid(grid)
         if rule_name == "symmetry_up_down":
             return self.add_symmetries_to_grid(grid, np.flipud)
+        if rule_name == "hollow":
+            return self.hollow_out_shape(grid)
 
         return None
 
@@ -658,4 +660,19 @@ class ArcAgent:
         empty_pixels_on_new_half = (result == background) & (mirrored_input_grid != background)
         result[empty_pixels_on_new_half] = mirrored_input_grid[empty_pixels_on_new_half]
         self.log(f"complete_symmetry: background {background}, filled {int(empty_pixels_on_new_half.sum())} empty cell(s) from the mirror")
+        return result
+
+    def hollow_out_shape(self, grid):
+        #4347f46a
+        background = self.background(grid)
+        result = grid.copy()
+        grid_rows, grid_cols = grid.shape
+
+        for r in range(1, grid_rows - 1):
+            for c in range(1, grid_cols - 1):
+                color = grid[r, c]
+                if color == background:
+                    continue
+                print(f'color: {color}, r: {r}, c: {c}')
+
         return result
