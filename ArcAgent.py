@@ -44,7 +44,8 @@ class ArcAgent:
 
             #final milestone additions
             "symmetry_up_and_down",
-            "hollow_out_shape"
+            "hollow_out_shape",
+            "dilate_pixel"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -164,8 +165,10 @@ class ArcAgent:
             return self.outline_closed_shapes_in_grid(grid)
         if rule_name == "symmetry_up_down":
             return self.add_symmetries_to_grid(grid, np.flipud)
-        if rule_name == "hollow":
+        if rule_name == "hollow_out_shape":
             return self.hollow_out_shape(grid)
+        if rule_name == "dilate_pixel":
+            return self.dilate_pixel(grid)
 
         return None
 
@@ -678,3 +681,7 @@ class ArcAgent:
                 if (neighbourhood == color).all():
                     result[r, c] = background
         return result
+
+    def dilate_pixel(self, grid):
+        background = self.background(grid)
+        result = np.full_like(grid, background)
