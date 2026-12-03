@@ -711,4 +711,13 @@ class ArcAgent:
                     if grid[r, start] == grid[r, end] and end - start > 1:
                         result[r, start + 1:end] = grid[r, start]  ##fill the gap in the result
 
+        if "c" in mode:
+            for c in range(cols):
+                colored = np.nonzero(grid[:, c] != background)[0]  # rows of the colored cells in column c
+                for i in range(len(colored) - 1):
+                    start, end = colored[i], colored[i + 1]
+                    if grid[start, c] == grid[end, c] and end - start > 1:
+                        result[start + 1:end, c] = grid[start, c]
+
+        self.log(f"connect_same_color ({mode}): background {background}, filled {int((result != grid).sum())} cell(s)")
         return result
