@@ -14,7 +14,7 @@ class ArcAgent:
                 making rule sets so that i can apply them easier later. 
                 this is giving the agent a 'helping hand'
                 """
-        self.debug = False
+        self.debug = True
         self.current_rule = None
         self.debug_only = None
         self.current_problem = None
@@ -674,5 +674,7 @@ class ArcAgent:
                 if color == background:
                     continue
                 print(f'color: {color}, r: {r}, c: {c}')
-
+                neighbourhood = grid[r - 1:r + 2, c - 1:c + 2]  # the 3x3 box centered on (r, c)
+                if (neighbourhood == color).all():
+                    result[r, c] = background
         return result
