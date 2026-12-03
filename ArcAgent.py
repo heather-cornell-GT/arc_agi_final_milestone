@@ -682,10 +682,15 @@ class ArcAgent:
                     result[r, c] = background
         return result
 
-    def dilate_pixel(self, grid):
+    def dilate_pixel(self, grid): ## ce22a75a
         background = self.background(grid)
         result = np.full_like(grid, background)
         grid_rows, grid_cols = grid.shape ##same code from previous functiuon
+        pixels_in_grid = np.argwhere(grid != background)
 
-
-        pixels = np.argwhere(grid != background)
+        for row, col in pixels_in_grid:
+            top, bottom = max(0, row - 1), min(grid_rows, row + 2)  # clip the 3x3 block at the grid edges
+            left, right = max(0, col - 1), min(grid_cols, col + 2)
+            result[top:bottom, left:right] = grid[row, col]
+        self.log(f"dilate: background {background}, grew {len(pixels_in_grid)} pixel(s) into 3x3 blocks")
+        return result
