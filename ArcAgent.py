@@ -16,6 +16,8 @@ class ArcAgent:
                 """
         self.debug = False
         self.current_rule = None
+        self.debug_only = None
+        self.current_problem = None
         self.rules = [
             "rotate_90","rotate_180","rotate_270","flip_up_down",
             "flip_left_right","transpose","crop_nonzero","left_right_and",
@@ -85,6 +87,8 @@ class ArcAgent:
         self.current_problem = arc_problem.problem_name()
         self.current_rule = "setup"
         self.log(f"##### {self.current_problem}: {len(training)} training pairs, test input shape {test_input.shape}#####")
+        for i, (train_input, train_output) in enumerate(training):
+            self.log(f"pair {i + 1}: {train_input.shape} -> {train_output.shape}")
 
         self.factor = self.find_factor_value(training)
         self.current_rule = "setup"
@@ -265,10 +269,11 @@ class ArcAgent:
     #MILESTONE C FUNCTIONS
     ###################################
     def log(self, *things):
-        """print only when debugging is on"""
         if not self.debug:
             return
-        #print(f"  [{self.current_rule}]", *things)
+        if self.debug_only is not None and self.current_problem != self.debug_only:
+            return
+        print(f"  [{self.current_rule}]", *things)
 
     def background(self, grid):
         #step 1: if there is any black, treat it as the background
@@ -638,6 +643,11 @@ class ArcAgent:
     # MILESTONE FINAL FUNCTIONS
     ###################################
     def add_symmetries_to_grid(self, grid, flipping):
+        ###f25ffba3
         background = self.background(grid)
 
         mirrored_input_grid = flipping(grid)
+        result = grid.copy()
+        empty_pixels_on_new_half = (result == background) & (mirrored_input_grid != background)
+        result[empty_pixels_on_new_half] = mirrored_input_grid[empty_pixels_on_new_half]
+        return result
