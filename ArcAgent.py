@@ -46,7 +46,8 @@ class ArcAgent:
             "symmetry_up_and_down",
             "hollow_out_shape",
             "dilate_pixel",
-            "connect_same_row", "connect_same_column", "connect_same_row_column"
+            "connect_same_row", "connect_same_column", "connect_same_row_column",
+            "staircasing_color"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -172,6 +173,8 @@ class ArcAgent:
             return self.dilate_pixel(grid)
         if rule_name.startswith("connect_same_"):
             return self.connect_same_color_pixels_in_row_or_column(grid, rule_name.replace("connect_same_", ""))
+        if rule_name == "staircasing_color":
+            return self.staircasing_color(grid)
 
         return None
 
@@ -699,21 +702,22 @@ class ArcAgent:
         return result
 
     def connect_same_color_pixels_in_row_or_column(self, grid, mode):
+        ##22eb0ac0
         background = self.background(grid)
         result = grid.copy() ##same code from previous functiuon
         rows, cols = grid.shape
         lines_in_new_grid = []
         if "r" in mode:
             for r in range(rows):
-                colored = np.nonzero(grid[r, :] != background)[0]  # olumns of the colored cells in row r
+                colored = np.nonzero(grid[r, :] != background)[0]   # columns of the colored cells in row r
                 for i in range(len(colored) - 1):
                     start, end = colored[i], colored[i + 1]
                     if grid[r, start] == grid[r, end] and end - start > 1:
-                        result[r, start + 1:end] = grid[r, start]  ##fill the gap in the result
+                        result[r, start + 1:end] = grid[r, start]##fill the gap in the result
 
         if "c" in mode:
             for c in range(cols):
-                colored = np.nonzero(grid[:, c] != background)[0]  # rows of the colored cells in column c
+                colored = np.nonzero(grid[:, c] != background)[0]  ##rows of the colored cells in column c
                 for i in range(len(colored) - 1):
                     start, end = colored[i], colored[i + 1]
                     if grid[start, c] == grid[end, c] and end - start > 1:
@@ -721,3 +725,8 @@ class ArcAgent:
 
         self.log(f"connect_same_color ({mode}): background {background}, filled {int((result != grid).sum())} cell(s)")
         return result
+
+    def staircasing_color(self, grid):
+        background = self.background(grid)
+        rows, cols = grid.shape #same code from previous function
+        
