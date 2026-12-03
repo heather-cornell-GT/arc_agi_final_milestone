@@ -685,3 +685,7 @@ class ArcAgent:
     def dilate_pixel(self, grid):
         background = self.background(grid)
         result = np.full_like(grid, background)
+        grid_rows, grid_cols = grid.shape ##same code from previous functiuon
+
+
+        pixels = np.argwhere(grid != background)
