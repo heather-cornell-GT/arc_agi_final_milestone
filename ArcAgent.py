@@ -688,7 +688,7 @@ class ArcAgent:
                 color = grid[r, c]
                 if color == background:
                     continue
-                print(f'color: {color}, r: {r}, c: {c}')
+                ##print(f'color: {color}, r: {r}, c: {c}')
                 neighbourhood = grid[r - 1:r + 2, c - 1:c + 2]  # the 3x3 box centered on (r, c)
                 if (neighbourhood == color).all():
                     result[r, c] = background
@@ -800,11 +800,13 @@ class ArcAgent:
             return result
 
     def drag_inner_pixel_outside(self, grid):
+        ##f8a8fe49
         background = self.background(grid)
 
         colors = []
         for unique_color in np.unique(grid):
             if unique_color != background:  #skip the black background
+                colors.append(int(unique_color))
         if len(colors) != 2:
             return None
 
@@ -832,6 +834,22 @@ class ArcAgent:
 
         result = grid.copy() ##move every inner pixel to its near3est wall
         result[grid == inner] = background
+
+        for r, c in np.argwhere(grid == inner):
+            if horizontal_solid_colors:
+                new_r, new_c = self.reflect(r, top, bottom), c
+            else:
+                new_r, new_c = r, self.reflect(c, left, right)
+            if new_r < 0 or new_r >= grid.shape[0] or new_c < 0 or new_c >= grid.shape[1]:
+                return None
+            result[new_r, new_c] = inner
+
+        if horizontal_solid_colors:
+            walls = "top/bottom"
+        else:
+            walls = "left/right"
+        self.log(f"reflect_out_of_frame: frame {frame}, inner {inner}, walls {walls}")
+        return result
 
     def box_area(self, grid, color):
         #how big a box you'd need to draw around every pixel of this color
