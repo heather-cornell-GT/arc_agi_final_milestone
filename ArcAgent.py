@@ -51,7 +51,8 @@ class ArcAgent:
             "staircasing_color",
             "magnetic_pixels_to_edge",
             "drag_inner_pixel_outside",
-            "grab_inner_color"
+            "grab_inner_color",
+            "draw_square_spiral"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -186,6 +187,8 @@ class ArcAgent:
             return self.drag_inner_pixel_outside(grid)
         if rule_name == "grab_inner_color":
             return self.grab_inner_color(grid)
+        if rule_name == "draw_square_spiral":
+            return self.draw_square_spiral(grid)
         return None
 
     def rule_works(self, training, rule_name):
@@ -924,3 +927,9 @@ class ArcAgent:
             if train_output.shape != first_shape:
                 return None
         return first_shape
+
+    def draw_square_spiral(self, grid):
+        #28e73c20: draw a square spiral starting in the top-left corner with a 1-cell gap between the rings
+
+        rows, cols = grid.shape
+        painted = np.zeros((rows, cols), dtype=bool)
