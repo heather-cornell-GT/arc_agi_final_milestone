@@ -47,7 +47,8 @@ class ArcAgent:
             "hollow_out_shape",
             "dilate_pixel",
             "connect_same_row", "connect_same_column", "connect_same_row_column",
-            "staircasing_color"
+            "staircasing_color",
+            "magnetic_pixels_to_edge"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -175,6 +176,8 @@ class ArcAgent:
             return self.connect_same_color_pixels_in_row_or_column(grid, rule_name.replace("connect_same_", ""))
         if rule_name == "staircasing_color":
             return self.staircasing_color(grid)
+        if rule_name == "magnetic_pixels_to_edge":
+            return self.magnetic_pixels_to_edge(grid)
 
         return None
 
@@ -747,4 +750,19 @@ class ArcAgent:
         self.log(f"staircase: color {color}, starting run {length}, output {height}x{cols}")
         return result
 
+def magnetic_pixels_to_edge(self, grid):
+    # background = self.background(grid)
+    rows, cols = grid.shape
+    background = 0
+    edges = {
+        "top": grid[0, 1:-1],
+        "bottom": grid[-1, 1:-1],
+        "left": grid[1:-1, 0],
+        "right": grid[1:-1, -1],
+    }
+    edge_for_color = {}
+    result = grid.copy()
+    moved, removed = 0, 0
 
+    if rows < 3 or cols < 3:
+            return None
