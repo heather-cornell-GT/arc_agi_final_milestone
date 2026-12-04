@@ -887,7 +887,16 @@ class ArcAgent:
         return 2 * wall - position
 
     def grab_inner_color(self, grid):
-        print('none')
+        if self.output_shape is None:
+            return None
+        background = self.background(grid)
+        colors_in_grid = []
+        for c in np.unique(grid):
+            if c != background:
+                colors_in_grid.append(int(c))
+        if len(colors_in_grid) != 2:
+            return None
+
 
     def find_output_shape(self, training):
         ##check to see if each training output size it the same and return true if so
