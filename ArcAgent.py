@@ -827,8 +827,11 @@ class ArcAgent:
         horizontal_solid_colors = is_bottom_top_solid_color and is_bottom_top_solid_color
         vertical_solid_colors = is_left_top_solid_color and is_right_top_solid_color
 
-        if horizontal == vertical:
+        if horizontal_solid_colors == vertical_solid_colors:
             return None
+
+        result = grid.copy() ##move every inner pixel to its near3est wall
+        result[grid == inner] = background
 
     def box_area(self, grid, color):
         #how big a box you'd need to draw around every pixel of this color
@@ -845,9 +848,18 @@ class ArcAgent:
         return height * width
 
     def is_solid(self, line, color):
-        ## returns true or false if the entire row or column is that color
+        ##returns true or false if the entire row or column is that color
         #another helper function for drag_inner_pixel_outside
         for cell in line:
             if cell != color:
                 return False
         return True
+
+    def reflect(self, position, low_wall, high_wall):
+        ##mirror a row or column number across whichever wall is closer
+        #another helper function for drag_inner_pixel_outside
+        if position - low_wall <= high_wall - position:
+            wall = low_wall
+        else:
+            wall = high_wall
+        return 2 * wall - position
