@@ -807,3 +807,47 @@ class ArcAgent:
             if unique_color != background:  #skip the black background
         if len(colors) != 2:
             return None
+
+        first, second = colors
+        if self.box_area(grid, first) >= self.box_area(grid, second):
+            frame, inner = first, second
+        else:
+            frame, inner = second, first
+
+        rows, cols = np.nonzero(grid == frame)
+        top = rows.min()
+        bottom = rows.max()
+        left = cols.min()
+        right = cols.max()
+
+        is_grid_top_solid_color = self.is_solid(grid[top, left:right + 1], frame)
+        is_bottom_top_solid_color= self.is_solid(grid[bottom, left:right + 1], frame)
+        is_left_top_solid_color= self.is_solid(grid[top:bottom + 1, left], frame)
+        is_right_top_solid_color= self.is_solid(grid[top:bottom + 1, right], frame)
+        horizontal_solid_colors = is_bottom_top_solid_color and is_bottom_top_solid_color
+        vertical_solid_colors = is_left_top_solid_color and is_right_top_solid_color
+
+        if horizontal == vertical:
+            return None
+
+    def box_area(self, grid, color):
+        #how big a box you'd need to draw around every pixel of this color
+        #helper function for drag_inner_pixel_outside
+        rows, cols = np.nonzero(grid == color)  # row numbers and column numbers of those pixels
+
+        top = rows.min()
+        bottom = rows.max()
+        left = cols.min()
+        right = cols.max()
+
+        height = bottom - top + 1
+        width = right - left + 1
+        return height * width
+
+    def is_solid(self, line, color):
+        ## returns true or false if the entire row or column is that color
+        #another helper function for drag_inner_pixel_outside
+        for cell in line:
+            if cell != color:
+                return False
+        return True
