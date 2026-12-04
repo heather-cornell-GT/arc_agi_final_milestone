@@ -18,6 +18,7 @@ class ArcAgent:
         self.current_rule = None
         self.debug_only = None
         self.current_problem = None
+        self.output_shape = None
         self.rules = [
             "rotate_90","rotate_180","rotate_270","flip_up_down",
             "flip_left_right","transpose","crop_nonzero","left_right_and",
@@ -49,7 +50,8 @@ class ArcAgent:
             "connect_same_row", "connect_same_column", "connect_same_row_column",
             "staircasing_color",
             "magnetic_pixels_to_edge",
-            "drag_inner_pixel_outside"
+            "drag_inner_pixel_outside",
+            "grab_inner_color"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -97,6 +99,7 @@ class ArcAgent:
             self.log(f"pair {i + 1}: {train_input.shape} -> {train_output.shape}")
 
         self.factor = self.find_factor_value(training)
+        self.out_shape = self.find_output_shape(training)
         self.current_rule = "setup"
         self.log("inferred factor:", self.factor)
 
@@ -181,7 +184,8 @@ class ArcAgent:
             return self.magnetic_pixels_to_edge(grid)
         if rule_name == "drag_inner_pixel_outside":
             return self.drag_inner_pixel_outside(grid)
-
+        if rule_name == "grab_inner_color":
+            return self.grab_inner_color(grid)
         return None
 
     def rule_works(self, training, rule_name):
@@ -881,3 +885,14 @@ class ArcAgent:
         else:
             wall = high_wall
         return 2 * wall - position
+
+    def grab_inner_color(self, grid):
+        print('none')
+
+    def find_output_shape(self, training):
+        ##check to see if each training output size it the same and return true if so
+        first_shape = training[0][1].shape
+        for train_input, train_output in training:
+            if train_output.shape != first_shape:
+                return None
+        return first_shape
