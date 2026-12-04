@@ -766,3 +766,32 @@ def magnetic_pixels_to_edge(self, grid):
 
     if rows < 3 or cols < 3:
             return None
+
+    for grid_side, edge in edges.items():
+        color = int(edge[0])
+        if color != background and (edge == color).all():  # a solid line of one color
+            edge_for_color[color] = grid_side
+    if len(edge_for_color) < 2:
+        return None
+
+    result[1:-1, 1:-1] = background
+    for r in range(1, rows - 1):
+        for c in range(1, cols - 1):
+            color = int(grid[r, c])
+            if color == background:
+                continue
+            edge = edge_for_color.get(color)
+            if edge == "top":
+                result[1, c] = color  # same column, row just under the top edge
+            elif edge == "bottom":
+                result[rows - 2, c] = color  # same column, row just above the bottom edge
+            elif edge == "left":
+                result[r, 1] = color  # same row, column just right of the left edge
+            elif edge == "right":
+                result[r, cols - 2] = color  # same row, column just left of the right edge
+            else:
+                removed += 1  # no edge has this color, so it disappears
+                continue
+            moved += 1
+        self.log(f"attract_to_border: edges {edge_for_color}, moved {moved}, removed {removed}")
+        return result
