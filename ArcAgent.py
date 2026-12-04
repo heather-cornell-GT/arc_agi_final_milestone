@@ -99,7 +99,7 @@ class ArcAgent:
             self.log(f"pair {i + 1}: {train_input.shape} -> {train_output.shape}")
 
         self.factor = self.find_factor_value(training)
-        self.out_shape = self.find_output_shape(training)
+        self.output_shape = self.find_output_shape(training)
         self.current_rule = "setup"
         self.log("inferred factor:", self.factor)
 
@@ -431,10 +431,7 @@ class ArcAgent:
             return None
 
     def spans(self, size, dividers):
-        """the leftovers from removing diviers in the grid
-          like cf98881b columns or 3428a4f5 rows)
-          set the edge of the grid as a divider so it knows where to stop (if two dividers hit eachother))
-        """
+        ##the leftovers from removing diviers in the grid like cf98881b columns or 3428a4f5 rows) set the edge of the grid as a divider so it knows where to stop (if two dividers hit eachother))
         result = []
         start = 0
         for d in dividers + [size]:
@@ -887,6 +884,7 @@ class ArcAgent:
         return 2 * wall - position
 
     def grab_inner_color(self, grid):
+        ##c8b7cc0f
         if self.output_shape is None:
             return None
         background = self.background(grid)
@@ -904,8 +902,20 @@ class ArcAgent:
             outline, marker = second_color, first_color
 
         rows, cols= np.nonzero(grid == outline)
-        top, bottom, left, right = cols.min(), cols.max(), cols.min(), cols.max()
+        top, bottom, left, right = rows.min(), rows.max(), cols.min(), cols.max()
 
+        inside = grid[top:bottom + 1, left:right + 1]
+        count = int(np.sum(inside == marker))##cvount the amount of markers in that oute4r box
+
+        #build the cells as one long list, then fold it into rows
+        out_rows, out_cols = self.output_shape
+        total = out_rows * out_cols
+        if count > total:
+            return None  #
+        cells = [marker] * count + [background] * (total - count)
+        result = np.array(cells, dtype=grid.dtype).reshape(out_rows, out_cols)
+        self.log(f"grab_inner_color: outline {outline}, marker {marker}, {count} inside -> {self.output_shape} output")
+        return result
 
     def find_output_shape(self, training):
         ##check to see if each training output size it the same and return true if so
