@@ -727,6 +727,16 @@ class ArcAgent:
         return result
 
     def staircasing_color(self, grid):
+        ##bbc9ae5d
         background = self.background(grid)
         rows, cols = grid.shape #same code from previous function
+        length, height = 0, cols // 2
+
+        if rows != 1:
+            return None  #only works on a single-row input
+        color = grid[0, 0]
+        if color == background:
+            return None
         
+
+
