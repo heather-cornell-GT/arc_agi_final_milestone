@@ -737,6 +737,14 @@ class ArcAgent:
         color = grid[0, 0]
         if color == background:
             return None
-        
+
+        while length < cols and grid[0, length] == color:
+            length += 1
+        result = np.full((height, cols), background, dtype=grid.dtype)
+        for r in range(height):
+            run = min(cols, length + r)  # one longer each row, but never past the edge
+            result[r, :run] = color
+        self.log(f"staircase: color {color}, starting run {length}, output {height}x{cols}")
+        return result
 
 
