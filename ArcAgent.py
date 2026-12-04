@@ -897,6 +897,15 @@ class ArcAgent:
         if len(colors_in_grid) != 2:
             return None
 
+        first_color, second_color = colors_in_grid
+        if np.sum(grid == first_color) >= np.sum(grid == second_color):
+            outline, marker = first_color, second_color
+        else:
+            outline, marker = second_color, first_color
+
+        rows, cols= np.nonzero(grid == outline)
+        top, bottom, left, right = cols.min(), cols.max(), cols.min(), cols.max()
+
 
     def find_output_shape(self, training):
         ##check to see if each training output size it the same and return true if so
