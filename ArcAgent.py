@@ -933,3 +933,25 @@ class ArcAgent:
 
         rows, cols = grid.shape
         painted = np.zeros((rows, cols), dtype=bool)
+
+        directions = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+        direction = 0  # start by going right
+        row, col = 0, 0  # start in the top-left corner
+        painted[row, col] = True
+
+        turns_in_a_row = 0
+        while turns_in_a_row < 2:  #<2 means that it turned twice and it hit a will/its stuck in a box
+            row_change, column_change = directions[direction]
+            next_row = row + row_change
+            next_col = col + column_change
+            after_row = next_row + row_change
+            after_col = next_col + column_change
+
+            can_step = (self.inside_grid(next_row, next_col, rows, cols)
+                        and not painted[next_row, next_col])
+            if can_step and self.inside_grid(after_row, after_col, rows, cols) and painted[after_row, after_col]:
+                can_step = False
+
+    def inside_grid(self, r, c, rows, cols):
+        ##helper function for draw_square_spiral
+        return 0 <= r < rows and 0 <= c < cols
