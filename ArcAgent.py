@@ -61,6 +61,8 @@ class ArcAgent:
         ]
         for color in range(1, 10):
             self.rules.append(f"move_pixel_to_{color}")
+        for color in range(1, 10):
+            self.rules.append(f"add_path_starting_at_{color}")
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
 
@@ -207,8 +209,11 @@ class ArcAgent:
         if rule_name == "find_arrow_and_draw_line":
             return self.find_arrow_and_draw_line(grid)
         if rule_name.startswith("move_pixel_to_"):
-            mover = int(rule_name.replace("move_pixel_to_", ""))  # "step_toward_3" -> 3
+            mover = int(rule_name.replace("move_pixel_to_", ""))  #"step_toward_3" -> 3
             return self.move_pixel_to_(grid, mover)
+        if rule_name.startswith("add_path_starting_at_"):
+            start_color = int(rule_name.replace("add_path_starting_at_", ""))  # "draw_path_from_1" -> 1
+            return self.add_path_starting_at_(grid, start_color)
         return None
 
     def rule_works(self, training, rule_name):
@@ -1182,16 +1187,8 @@ class ArcAgent:
         target_row, target_col = cells_not_to_move[0]
 
         #grab the directions to move the cells that need to shift
-        row_step = 0
-        if target_row > row_to_move:
-            row_step = 1
-        elif target_row < row_to_move:
-            row_step = -1
-        col_step = 0
-        if target_col > col_to_move:
-            col_step = 1
-        elif target_col < col_to_move:
-            col_step = -1
+        row_step = self.one_step(row_to_move, target_row)
+        col_step = self.one_step(col_to_move, target_col)
 
         new_row, new_col = row_to_move + row_step, col_to_move + col_step
         if grid[new_row, new_col] != background:
@@ -1201,3 +1198,17 @@ class ArcAgent:
         result[new_row, new_col] = mover
         self.log(f"step_toward: color {mover} moved from ({row_to_move}, {col_to_move}) to ({new_row}, {new_col})")
         return result
+
+    def one_step(self, current, target, stop_distance=0):
+        ##determine which way to move in one direction *(for rows or columns)
+        ##+1 (down / right), -1 (up / left), or 0 (don't move)
+        distance = target - current
+        if distance > stop_distance:
+            return 1
+        if distance < -stop_distance:
+            return -1
+        return 0
+
+    def add_path_starting_at_(self, grid, start_color):
+        background = self.background(grid)
+
