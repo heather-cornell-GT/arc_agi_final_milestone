@@ -1117,8 +1117,18 @@ class ArcAgent:
 
         for number in range(1, count + 1):
             shape = (labels == number)
-            cells = np.argwhere(shape)
+            pixels = np.argwhere(shape)
 
             color_counts = Counter(grid[shape].tolist())
             if len(color_counts) != 2: #find the pixel whos color only shows up once and grab it
                 continue
+
+            odd_shape_color = None
+            for color, how_many in color_counts.items():
+                if how_many == 1:
+                    odd_shape_color = color
+            if odd_shape_color is None:
+                continue
+            for row, col in pixels:
+                if grid[row, col] == odd_shape_color:
+                    odd_shape_row, odd_shape_col = row, col
