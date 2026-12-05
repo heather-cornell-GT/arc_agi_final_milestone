@@ -1212,3 +1212,12 @@ class ArcAgent:
     def add_path_starting_at_(self, grid, start_color):
         background = self.background(grid)
 
+        starting_pixel = np.argwhere(grid == start_color)
+        if len(starting_pixel) != 1:
+            return None
+        target_pixel = np.argwhere((grid != background) & (grid != start_color))
+        if len(target_pixel) != 1:
+            return None
+        row, col = starting_pixel[0]
+        target_row, target_col = target_pixel[0]
+
