@@ -1132,3 +1132,32 @@ class ArcAgent:
             for row, col in pixels:
                 if grid[row, col] == odd_shape_color:
                     odd_shape_row, odd_shape_col = row, col
+
+            above = below = left = right = 0
+            for row, col in pixels:
+                if row < odd_shape_row:
+                    above += 1
+                if row > odd_shape_row:
+                    below += 1
+                if col < odd_shape_col:
+                    left += 1
+                if col > odd_shape_col:
+                    right += 1
+            moves = {"up": above, "down": below, "left": left, "right": right}
+            direction_to_edge = max(moves, key=moves.get)  # the side with the most cells
+
+            shift_direction = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1)}
+            row_change, col_change = shift_direction[direction_to_edge]
+
+            # step 3: walk from the odd pixel in that direction to the edge, coloring only background cells
+            row, col = odd_shape_row + row_change, odd_shape_col + col_change
+            while 0 <= row < grid.shape[0] and 0 <= col < grid.shape[1]:
+                if grid[row, col] == background:
+                    result[row, col] = odd_shape_color
+                row, col = row + row_change, col + col_change
+            lines_to_draw += 1
+
+        if lines_to_draw == 0:
+            return None
+        self.log(f"shoot_line_from_arrow: drew {lines_to_draw} line(s)")
+        return result
