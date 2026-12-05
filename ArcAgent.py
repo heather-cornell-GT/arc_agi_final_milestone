@@ -53,7 +53,8 @@ class ArcAgent:
             "drag_inner_pixel_outside",
             "grab_inner_color",
             "draw_square_spiral",
-            "draw_v_with_stripes"
+            "draw_v_with_stripes",
+            "get_speck_color_and_fill_space"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -192,6 +193,8 @@ class ArcAgent:
             return self.draw_square_spiral(grid)
         if rule_name == "draw_v_with_stripes":
             return self.draw_v_with_stripes(grid)
+        if rule_name == "get_speck_color_and_fill_space":
+            return self.get_speck_color_and_fill_space(grid)
         return None
 
     def rule_works(self, training, rule_name):
@@ -803,8 +806,8 @@ class ArcAgent:
                     removed += 1  # no edge has this color, so it disappears
                     continue
                 moved += 1
-            self.log(f"attract_to_border: edges {edge_for_color}, moved {moved}, removed {removed}")
-            return result
+        self.log(f"attract_to_border: edges {edge_for_color}, moved {moved}, removed {removed}")
+        return result
 
     def drag_inner_pixel_outside(self, grid):
         ##f8a8fe49
@@ -1008,3 +1011,5 @@ class ArcAgent:
         self.log(f"v_with_stripes: tip at column {end_of_the_v_band}, color {v_color}, output {output_grid_size}x{output_grid_size}")
         return result
 
+    def get_speck_color_and_fill_space(self, grid):
+        #4b6b68e5
