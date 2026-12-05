@@ -3,7 +3,7 @@ from ArcProblem import ArcProblem
 from scipy import ndimage
 from ArcData import ArcData
 from ArcSet import ArcSet
-
+from collections import Counter
 class ArcAgent:
     def __init__(self):
         """
@@ -1013,3 +1013,35 @@ class ArcAgent:
 
     def get_speck_color_and_fill_space(self, grid):
         #4b6b68e5
+
+        background = self.background(grid)
+        result = np.full_like(grid, background)  # start from an empty grid
+        connecting_pixels = np.ones((3, 3), dtype=bool)
+
+        shape_with_single_color = []
+        for unique_color in np.unique(grid):
+            if unique_color == background:
+                continue
+            labels, count = ndimage.label(grid == unique_color, structure=connecting_pixels)
+            for number in range(1, count + 1):
+                shape = (labels == number)
+                if shape.sum() >= 6:  # small bits are specks, not outlines
+                    shape_with_single_color.append((shape, unique_color))
+                    result[shape] = unique_color
+        if not shape_with_single_color:
+            return None
+
+        fill_shapes_with_speck_color = 0
+        for shape, color in shape_with_single_color:
+            inside_shape = ndimage.binary_fill_holes(shape) & ~shape  #
+            specks = grid[inside_shape]
+            specks = specks[(specks != background) & (specks != color)]  #
+            if len(specks) == 0:
+                continue  # open fill_shapes_with_speck_color, or nothing inside to vote
+
+            winner, _ = Counter(specks.tolist()).most_common(1)[0]  # most popular color
+            result[inside_shape] = winner
+            fill_shapes_with_speck_color += 1
+
+        self.log(f"fill_closed_with_majority: {len(shape_with_single_color)} outline(s), filled {fill_shapes_with_speck_color} closed one(s)")
+        return result
