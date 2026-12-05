@@ -55,7 +55,8 @@ class ArcAgent:
             "draw_square_spiral",
             "draw_v_with_stripes",
             "get_speck_color_and_fill_space",
-            "complete_image_by_mirroring"
+            "complete_image_by_mirroring",
+            "count_colors_and_draw_bar_chart"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -196,6 +197,10 @@ class ArcAgent:
             return self.draw_v_with_stripes(grid)
         if rule_name == "get_speck_color_and_fill_space":
             return self.get_speck_color_and_fill_space(grid)
+        if rule_name == "complete_image_by_mirroring":
+            return self.complete_image_by_mirroring(grid)
+        if rule_name == "count_colors_and_draw_bar_chart":
+            return self.count_colors_and_draw_bar_chart(grid)
         return None
 
     def rule_works(self, training, rule_name):
@@ -1048,15 +1053,44 @@ class ArcAgent:
         return result
 
     def complete_image_by_mirroring(self, grid):
-        #18419cfa
+         #18419cfa
 
         background = self.background(grid)
         result = grid.copy()
-        pixels_to_mirror = np.ones((3, 3), dtype=bool)
+        touching_pixels = np.ones((3, 3), dtype=bool)
         frames_found = 0
 
         for color in np.unique(grid):
-            labels, count = ndimage.label(grid == color, structure=pixels_to_mirror)
+            if color == background:
+                continue
+            labels, count = ndimage.label(grid == color, structure=touching_pixels)
 
+            for number in range(1, count + 1):
 
+                shape = (labels == number)
 
+                #a frame needs at least 8 pixels and has to enclose something
+                if shape.sum() < 8:
+                    continue
+                inside = ndimage.binary_fill_holes(shape) & ~shape
+                if not inside.any():
+                    continue
+                frames_found += 1
+
+                box_rows, box_cols = ndimage.find_objects(labels)[number - 1]
+                box = result[box_rows, box_cols]  #
+                original = box.copy()
+
+                ##copy the picture from its 3 mirror images into any empty cell
+                for mirrored in (np.flipud(original), np.fliplr(original), np.rot90(original, 2)):
+                    empty = (box == background)
+                    picture = (mirrored != background) & (mirrored != color)
+                    box[empty & picture] = mirrored[empty & picture]
+
+        if frames_found == 0:
+            return None
+        self.log(f"mirror_inside_frames: mirrored the picture in {frames_found} frame(s)")
+        return result
+
+    def count_colors_and_draw_bar_chart(self, grid):
+        counter = Counter(grid.flatten().tolist()).most_common()
