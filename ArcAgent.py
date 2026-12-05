@@ -56,7 +56,8 @@ class ArcAgent:
             "draw_v_with_stripes",
             "get_speck_color_and_fill_space",
             "complete_image_by_mirroring",
-            "count_colors_and_draw_bar_chart"
+            "count_colors_and_draw_bar_chart",
+            "find_arrow_and_draw_line"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -201,6 +202,8 @@ class ArcAgent:
             return self.complete_image_by_mirroring(grid)
         if rule_name == "count_colors_and_draw_bar_chart":
             return self.count_colors_and_draw_bar_chart(grid)
+        if rule_name == "find_arrow_and_draw_line":
+            return self.find_arrow_and_draw_line(grid)
         return None
 
     def rule_works(self, training, rule_name):
@@ -1093,4 +1096,29 @@ class ArcAgent:
         return result
 
     def count_colors_and_draw_bar_chart(self, grid):
+        #9af7a82c
         counter = Counter(grid.flatten().tolist()).most_common()
+        bar_height = counter[0][1]  # the biggest count
+        bar_width = len(counter)  # one column per color
+        result = np.zeros((bar_height, bar_width), dtype=grid.dtype)
+        for column, (color, how_many) in enumerate(counter):
+            result[:how_many, column] = color  # fill this column from the top down
+        self.log(f"color_count_bar_chart: counts {counter} -> {bar_height}x{bar_width} chart")
+        return result
+
+    def find_arrow_and_draw_line(self, grid):
+        #25d487eb
+        background = self.background(grid)
+        result = grid.copy()
+        touching_pixels = np.ones((3, 3), dtype=bool)
+        lines_to_draw = 0
+
+        labels, count = ndimage.label(grid != background, structure=touching_pixels) #same from complete_image_by_mirroring function
+
+        for number in range(1, count + 1):
+            shape = (labels == number)
+            cells = np.argwhere(shape)
+
+            color_counts = Counter(grid[shape].tolist())
+            if len(color_counts) != 2: #find the pixel whos color only shows up once and grab it
+                continue
