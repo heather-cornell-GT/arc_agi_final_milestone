@@ -57,7 +57,8 @@ class ArcAgent:
             "get_speck_color_and_fill_space",
             "complete_image_by_mirroring",
             "count_colors_and_draw_bar_chart",
-            "find_arrow_and_draw_line"
+            "find_arrow_and_draw_line",
+            "paint_diagonal_rays", "paint_straight_rays", "paint_all_rays",
         ]
         for color in range(1, 10):
             self.rules.append(f"move_pixel_to_{color}")
@@ -214,6 +215,9 @@ class ArcAgent:
         if rule_name.startswith("add_path_starting_at_"):
             start_color = int(rule_name.replace("add_path_starting_at_", ""))  # "draw_path_from_1" -> 1
             return self.add_path_starting_at_(grid, start_color)
+        if rule_name.startswith("paint_"):
+            which = rule_name.replace("paint_", "")  # "diagonal", "straight" or "all"
+            return self.paint_from_pixels(grid, which)
         return None
 
     def rule_works(self, training, rule_name):
@@ -1210,6 +1214,7 @@ class ArcAgent:
         return 0
 
     def add_path_starting_at_(self, grid, start_color):
+        #992798f6
         background = self.background(grid)
 
         starting_pixel = np.argwhere(grid == start_color)
@@ -1220,4 +1225,39 @@ class ArcAgent:
             return None
         row, col = starting_pixel[0]
         target_row, target_col = target_pixel[0]
+
+        result = grid.copy()
+        steps_taken = 0
+        while abs(target_row - row) > 1 or abs(target_col - col) > 1:
+            rows_left_to_target = target_row - row  # how far the target still is, up/down
+            cols_left_to_target = target_col - col
+
+            row_step = self.one_step(row, target_row, stop_distance=1)
+            col_step = self.one_step(col, target_col, stop_distance=1)
+
+            row, col = row + row_step, col + col_step
+            result[row, col] = 10  # mark the path
+            steps_taken += 1
+
+        self.log(f"draw_path_from: color {start_color}, path of {steps_taken} cell(s)")
+        return result
+
+    def paint_from_pixels(self, grid, direction):
+        background = self.background(grid)
+
+        diagonal = [(-1, -1), (-1, 1), (1, -1), (1, 1)]  # up-left, up-right, down-left, down-right
+        straight = [(-1, 0), (1, 0), (0, -1), (0, 1)]  # up, down, left, right
+        if direction == "diagonal":
+            directions = diagonal
+        elif direction == "straight":
+            directions = straight
+        else:
+            directions = diagonal + straight
+
+        result = grid.copy()
+        pixels = np.argwhere(grid != background)
+        if len(pixels) == 0:
+            return None
+
+        return result
 
