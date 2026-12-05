@@ -52,7 +52,8 @@ class ArcAgent:
             "magnetic_pixels_to_edge",
             "drag_inner_pixel_outside",
             "grab_inner_color",
-            "draw_square_spiral"
+            "draw_square_spiral",
+            "draw_v_with_stripes"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -171,7 +172,7 @@ class ArcAgent:
             return self.connect_aligned_objects(grid)
         if rule_name == "outline_closed":
             return self.outline_closed_shapes_in_grid(grid)
-        if rule_name == "symmetry_up_down":
+        if rule_name == "symmetry_up_and_down":
             return self.add_symmetries_to_grid(grid, np.flipud)
         if rule_name == "hollow_out_shape":
             return self.hollow_out_shape(grid)
@@ -189,6 +190,8 @@ class ArcAgent:
             return self.grab_inner_color(grid)
         if rule_name == "draw_square_spiral":
             return self.draw_square_spiral(grid)
+        if rule_name == "draw_v_with_stripes":
+            return self.draw_v_with_stripes(grid)
         return None
 
     def rule_works(self, training, rule_name):
@@ -503,7 +506,7 @@ class ArcAgent:
         ### for the scipy package, it uses 1 and 2. 1 = up down left and right touching, and 2 = those four plus the 4 diagonals.
 
         background = self.background(grid)
-
+        result = grid.copy()
         if connectivity == 4:
             neighbours = 1
         else:
@@ -947,11 +950,35 @@ class ArcAgent:
             after_row = next_row + row_change
             after_col = next_col + column_change
 
-            can_step = (self.inside_grid(next_row, next_col, rows, cols)
-                        and not painted[next_row, next_col])
-            if can_step and self.inside_grid(after_row, after_col, rows, cols) and painted[after_row, after_col]:
-                can_step = False
+            next_spiral_step_possible = (self.inside_grid(next_row, next_col, rows, cols) and not painted[next_row, next_col])
+            if next_spiral_step_possible and self.inside_grid(after_row, after_col, rows, cols) and painted[after_row, after_col]:
+                next_spiral_step_possible = False
+
+            if next_spiral_step_possible:
+                row, col = next_row, next_col
+                painted[row, col] = True
+                turns_in_a_row = 0
+            else:
+                direction = (direction + 1) % 4  # turn right (clockwise)
+                turns_in_a_row += 1
+
+        result = grid.copy()
+        result[painted] = 10
+        self.log(f"spiral: {rows}x{cols} grid, drew {int(painted.sum())} cells")
+        return result
 
     def inside_grid(self, r, c, rows, cols):
         ##helper function for draw_square_spiral
         return 0 <= r < rows and 0 <= c < cols
+
+    def draw_v_with_stripes(self,grid):
+        ##c1990cce
+
+        rows, cols = grid.shape
+        if rows != 1: ##need to make sure there is only one row
+            return None
+        background = self.background(grid)
+        pixels_with_color = np.nonzero(grid[0] != background)[0]
+        if len(pixels_with_color) != 1:
+            return None
+
