@@ -60,7 +60,7 @@ class ArcAgent:
             "find_arrow_and_draw_line"
         ]
         for color in range(1, 10):
-            self.rules.append(f"add_pixel_to_{color}")
+            self.rules.append(f"move_pixel_to_{color}")
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
 
@@ -1192,3 +1192,12 @@ class ArcAgent:
             col_step = 1
         elif target_col < col_to_move:
             col_step = -1
+
+        new_row, new_col = row_to_move + row_step, col_to_move + col_step
+        if grid[new_row, new_col] != background:
+            return None
+        result = grid.copy()
+        result[row_to_move, col_to_move] = background
+        result[new_row, new_col] = mover
+        self.log(f"step_toward: color {mover} moved from ({row_to_move}, {col_to_move}) to ({new_row}, {new_col})")
+        return result
