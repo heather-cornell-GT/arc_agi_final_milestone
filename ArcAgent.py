@@ -59,6 +59,8 @@ class ArcAgent:
             "count_colors_and_draw_bar_chart",
             "find_arrow_and_draw_line"
         ]
+        for color in range(1, 10):
+            self.rules.append(f"add_pixel_to_{color}")
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
 
@@ -204,6 +206,9 @@ class ArcAgent:
             return self.count_colors_and_draw_bar_chart(grid)
         if rule_name == "find_arrow_and_draw_line":
             return self.find_arrow_and_draw_line(grid)
+        if rule_name.startswith("move_pixel_to_"):
+            mover = int(rule_name.replace("move_pixel_to_", ""))  # "step_toward_3" -> 3
+            return self.move_pixel_to_(grid, mover)
         return None
 
     def rule_works(self, training, rule_name):
@@ -1149,7 +1154,7 @@ class ArcAgent:
             shift_direction = {"up": (-1, 0), "down": (1, 0), "left": (0, -1), "right": (0, 1)}
             row_change, col_change = shift_direction[direction_to_edge]
 
-            # step 3: walk from the odd pixel in that direction to the edge, coloring only background cells
+            #odd pixel in that direction to the edge color only background cells
             row, col = odd_shape_row + row_change, odd_shape_col + col_change
             while 0 <= row < grid.shape[0] and 0 <= col < grid.shape[1]:
                 if grid[row, col] == background:
@@ -1161,3 +1166,12 @@ class ArcAgent:
             return None
         self.log(f"shoot_line_from_arrow: drew {lines_to_draw} line(s)")
         return result
+
+    def move_pixel_to_(self, grid, mover):
+        #dc433765
+        background = self.background(grid)
+
+        cell_to_move = np.argwhere(grid == mover)
+        if len(cell_to_move) != 1:
+            return None
+        row_to_move, col_to_move = cell_to_move[0]
