@@ -1175,3 +1175,20 @@ class ArcAgent:
         if len(cell_to_move) != 1:
             return None
         row_to_move, col_to_move = cell_to_move[0]
+
+        cells_not_to_move = np.argwhere((grid != background) & (grid != mover))
+        if len(cells_not_to_move) != 1:
+            return None
+        target_row, target_col = cells_not_to_move[0]
+
+        #grab the directions to move the cells that need to shift
+        row_step = 0
+        if target_row > row_to_move:
+            row_step = 1
+        elif target_row < row_to_move:
+            row_step = -1
+        col_step = 0
+        if target_col > col_to_move:
+            col_step = 1
+        elif target_col < col_to_move:
+            col_step = -1
