@@ -996,4 +996,15 @@ class ArcAgent:
             if right_col < output_grid_size:
                 result[row, right_col] = v_color
 
+        ##draw the stripes in the V
+        for shift in range(end_of_the_v_band - 4, -output_grid_size, -4):
+            for row in range(output_grid_size):
+                col = row + shift
+                if col < 0 or col >= output_grid_size:
+                    continue
+                if row + col <= end_of_the_v_band + 1:
+                    continue  #
+                result[row, col] = 10
+        self.log(f"v_with_stripes: tip at column {end_of_the_v_band}, color {v_color}, output {output_grid_size}x{output_grid_size}")
         return result
+
