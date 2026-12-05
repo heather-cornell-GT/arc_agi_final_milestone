@@ -54,7 +54,8 @@ class ArcAgent:
             "grab_inner_color",
             "draw_square_spiral",
             "draw_v_with_stripes",
-            "get_speck_color_and_fill_space"
+            "get_speck_color_and_fill_space",
+            "complete_image_by_mirroring"
         ]
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
@@ -1045,3 +1046,17 @@ class ArcAgent:
 
         self.log(f"fill_closed_with_majority: {len(shape_with_single_color)} outline(s), filled {fill_shapes_with_speck_color} closed one(s)")
         return result
+
+    def complete_image_by_mirroring(self, grid):
+        #18419cfa
+
+        background = self.background(grid)
+        result = grid.copy()
+        pixels_to_mirror = np.ones((3, 3), dtype=bool)
+        frames_found = 0
+
+        for color in np.unique(grid):
+            labels, count = ndimage.label(grid == color, structure=pixels_to_mirror)
+
+
+
