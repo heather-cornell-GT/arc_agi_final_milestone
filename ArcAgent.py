@@ -981,4 +981,19 @@ class ArcAgent:
         pixels_with_color = np.nonzero(grid[0] != background)[0]
         if len(pixels_with_color) != 1:
             return None
+        end_of_the_v_band = int(pixels_with_color[0])  # column of the V's point
+        v_color = grid[0, end_of_the_v_band]
+        output_grid_size = cols
 
+        result = np.full((output_grid_size, output_grid_size), background, dtype=grid.dtype)
+
+        ##draw the two sides of the V
+        for row in range(output_grid_size):
+            left_col = end_of_the_v_band - row
+            right_col = end_of_the_v_band + row
+            if left_col >= 0:
+                result[row, left_col] = v_color
+            if right_col < output_grid_size:
+                result[row, right_col] = v_color
+
+        return result
