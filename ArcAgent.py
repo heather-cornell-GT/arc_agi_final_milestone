@@ -130,15 +130,15 @@ class ArcAgent:
                         answer = self.change_out_colors(answer, color_map)
                         self.add_answer(predictions, answer)
                 else:
-                #the literal color map failed, so try matching colors by their ROLE instead
-                role_map = self.learn_color_role_mapping(training, rule_name)
-                if role_map is not None:
-                    answer = self.apply_rule(rule_name, test_input)
-                    if answer is not None:
-                        answer = self.try_matching_color_role(answer, role_map, test_input)
+                    #the literal color map failed, so try matching colors by their ROLE instead
+                    role_map = self.learn_color_role_mapping(training, rule_name)
+                    if role_map is not None:
+                        answer = self.apply_rule(rule_name, test_input)
                         if answer is not None:
-                            self.log("passes with role map", role_map)
-                            self.add_answer(predictions, answer)
+                            answer = self.try_matching_color_role(answer, role_map, test_input)
+                            if answer is not None:
+                                self.log("passes with role map", role_map)
+                                self.add_answer(predictions, answer)
         self.current_rule = "result"
         if not predictions:
             self.log("NO rule worked -> returning an empty list")
@@ -1294,15 +1294,45 @@ class ArcAgent:
             answer = self.apply_rule(rule_name, train_input)
             if answer is None or answer.shape != train_output.shape:
                 return None
-
+            roles = self.color_roles(train_input)
+            rows, cols = answer.shape
+            for row in range(rows):
+                for col in range(cols):
+                    old_role = self.role_of(answer[row, col], roles)  # role of the rule's color here
+                    new_role = self.role_of(train_output[row, col], roles)  # role of the expected color here
+                    if not self.add_to_map(role_map, old_role, new_role):
+                        return None
         return role_map
 
+    def role_of(self, color, roles):
+        #color role look up
+        color = int(color)
+        if color in roles:
+            return roles[color]
+        return ("same", color)
+
+    def add_to_map(self, mapping, old, new):
+        if old in mapping and mapping[old] != new:
+            return False
+        mapping[old] = new
+        return True
+
     def color_roles(self, grid):
-        """give every color in an input grid a 'role' instead of a fixed number:
-          - colors that are in every input keep their real number:  ("same", 5)
-          - every other color is ranked by how many cells it covers: ("rank", 0) = the most common one,
-            ("rank", 1) = the second most common one, and so on
-        """
+        """give every color in an input grid a 'role' instead of a fixed number"""
         roles = {}
         for color in self.all_colors:
             roles[color] = ("same", color)
+
+        all_other_colors = []
+        for color in np.unique(grid):
+            color = int(color)
+            if color not in self.all_colors:
+                count = np.sum(grid == color)
+                total = int(count)
+                pair = (total, color)
+                all_other_colors.append(pair)
+        all_other_colors.sort(reverse=True)  #most common role first
+
+        for rank, (how_many, color) in enumerate(all_other_colors):
+            roles[color] = ("rank", rank)
+        return roles
