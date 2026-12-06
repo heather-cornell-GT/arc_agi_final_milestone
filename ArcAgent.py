@@ -61,7 +61,8 @@ class ArcAgent:
             "paint_diagonal_rays", "paint_straight_rays", "paint_all_rays",
             "cut_out_inner_box_from_corners",
             "shoot_lines_by_color",
-            "add_bar_chart_from_block_count"
+            "add_bar_chart_from_block_count",
+            "rings_and_specks"
         ]
         for color in range(1, 10):
             self.rules.append(f"move_pixel_to_{color}")
@@ -242,6 +243,8 @@ class ArcAgent:
             return self.shoot_lines_by_color(grid)
         if rule_name == "add_bar_chart_from_block_count":
             return self.add_bar_chart_from_block_count(grid)
+        if rule_name == "rings_and_specks":
+            return self.rings_and_specks(grid)
 
         return None
 
@@ -1488,6 +1491,16 @@ class ArcAgent:
         if not counts:
             return None
 
+        counts.sort()
+
+        #one row per color, as wide as the biggest count
+        width = counts[-1][0]
+        result = np.full((len(counts), width), background, dtype=grid.dtype)
+        for row, (how_many, color) in enumerate(counts):
+            result[row, :how_many] = color  # fill this row from the left
+        self.log(f"count_blocks_and_draw_bar_chart: dividers {dividers}, counts {counts}")
+        return result
+
     def find_divider_colors(self, grid,background):
         dividers = set()
         for color in np.unique(grid):
@@ -1499,3 +1512,7 @@ class ArcAgent:
             if full_row or full_col:
                 dividers.add(int(color))
         return dividers
+
+    def rings_and_specks(self, grid):
+        #f35d900a: there ar4 four pixels in the corner of the grid with opposite colors. each pixel gets a 3x3 ring of the other color, and dotted lines connect
+        background = self.background(grid)
