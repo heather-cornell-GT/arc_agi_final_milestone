@@ -14,7 +14,7 @@ class ArcAgent:
                 making rule sets so that i can apply them easier later. 
                 this is giving the agent a 'helping hand'
                 """
-        self.debug = True
+        self.debug = False
         self.current_rule = None
         self.debug_only = None
         self.current_problem = None
@@ -64,6 +64,8 @@ class ArcAgent:
             "add_bar_chart_from_block_count",
             "rings_and_specks"
         ]
+        for k in range(1, 8):
+            self.rules.append(f"draw_square_spiral@{k}")
         for color in range(1, 10):
             self.rules.append(f"move_pixel_to_{color}")
         for color in range(1, 10):
@@ -160,6 +162,12 @@ class ArcAgent:
         apply each rule to the grid and if it works, return it
         """
         self.current_rule = rule_name
+        if "@" in rule_name:
+            base_rule, t = rule_name.split("@")
+            rotated = self.apply_rule(base_rule, self.turn(grid, int(t)))
+            if rotated is None:
+                return None
+            return self.turn_back(rotated, int(t))
         if rule_name == "no_change":
             return grid.copy()
         if rule_name == "rotate_90":
@@ -268,6 +276,20 @@ class ArcAgent:
                 return
 
         predictions.append(answer)
+
+    ##new helperes to try to solve hidden test cases in set B
+    def turn(self, grid, t):
+        #one of the 8 ways to turn/flip a grid: k = 0-3 rotates by 90 degrees k times, 4-7 flips first
+        if t >= 4:
+            grid = grid.T
+        return np.rot90(grid, t % 4)
+
+    def turn_back(self, grid, t):
+        #undo turn(grid, k)
+        grid = np.rot90(grid, -(t % 4))
+        if t >= 4:
+            grid = grid.T
+        return grid
 
 ####TO DO
 #write the functions to test the other rules like
@@ -647,14 +669,12 @@ class ArcAgent:
         colors_in_picture = set(np.unique(picture))
         color_mapping = {}
 
-        #every 2-cell object is a key pair like [4, 1]: the color that IS in the picture turns into the color that is NOT
-        for n in range(1, count + 1):
-            if n == biggest_object or object_sizes[n - 1] != 2:
-                continue
-            first, second = grid[labels == n]
+        for first, second in self.key_pairs(labels, count, biggest_object, grid):
             if first in colors_in_picture and second not in colors_in_picture:
                 color_mapping[first] = second
             elif second in colors_in_picture and first not in colors_in_picture:
+                color_mapping[second] = first
+            else:
                 color_mapping[second] = first
         result = picture.copy()
         for old_color, new_color in color_mapping.items():
@@ -808,7 +828,9 @@ class ArcAgent:
     def magnetic_pixels_to_edge(self, grid):
         # background = self.background(grid)
         rows, cols = grid.shape
-        background = 0
+        if rows < 3 or cols < 3:
+            return None
+        background = self.background(grid)
         edges = {
             "top": grid[0, 1:-1],
             "bottom": grid[-1, 1:-1],
@@ -816,22 +838,25 @@ class ArcAgent:
             "right": grid[1:-1, -1],
         }
         edge_for_color = {}
-        result = grid.copy()
-        moved, removed = 0, 0
-
-        if rows < 3 or cols < 3:
-                return None
-
         for grid_side, edge in edges.items():
             color = int(edge[0])
             if color != background and (edge == color).all():  # a solid line of one color
                 edge_for_color[color] = grid_side
         if len(edge_for_color) < 2:
             return None
+        solid_sides = edge_for_color.values()
 
-        result[1:-1, 1:-1] = background
-        for r in range(1, rows - 1):
-            for c in range(1, cols - 1):
+        # the inside area only leaves out the edges that are really there
+        first_row = 1 if "top" in solid_sides else 0
+        last_row = rows - 2 if "bottom" in solid_sides else rows - 1
+        first_col = 1 if "left" in solid_sides else 0
+        last_col = cols - 2 if "right" in solid_sides else cols - 1
+
+        result = grid.copy()
+        result[first_row:last_row + 1, first_col:last_col + 1] = background
+        moved, removed = 0, 0
+        for r in range(first_row, last_row + 1):
+            for c in range(first_col, last_col + 1):
                 color = int(grid[r, c])
                 if color == background:
                     continue
@@ -1534,9 +1559,34 @@ class ArcAgent:
         other_color = {colors[0]: colors[1], colors[1]: colors[0]}
         result = grid.copy()
 
-        for col in self.dotted_positions(left, right):
+        for col in self.dashed_line_positions(left, right):
             result[top, col] = 10  #top edge
             result[bottom, col] = 10  #bottom edge
-        for row in self.dotted_positions(top, bottom):
+        for row in self.dashed_line_positions(top, bottom):
             result[row, left] = 10  #left edge
             result[row, right] = 10  #right edge
+
+        neighbours = [(-1, -1), (-1, 0), (-1, 1),
+                      (0, -1), (0, 1),
+                      (1, -1), (1, 0), (1, 1)]
+        for row, col in pixels:
+            ring_color = other_color[int(grid[row, col])]
+            for row_change, col_change in neighbours:
+                r, c = row + row_change, col + col_change
+                if self.inside_grid(r, c, grid.shape[0], grid.shape[1]):
+                    result[r, c] = ring_color
+
+        self.log(f"draw_rings_and_dotted_lines: rows {rows}, cols {columns}, colors {colors}")
+        return result
+
+    def dashed_line_positions(self, start, end):
+        ## for f35d900a, we have to drawa dashed lines between the two rings.
+        first, last = start + 2, end - 2
+        gap_length = last - first + 1
+        positions = []
+        for offset in range(0, gap_length, 2):
+            if offset > (gap_length - 1) / 2:
+                break
+            positions.append(first + offset)
+            positions.append(last - offset)
+        return positions
