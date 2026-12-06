@@ -60,7 +60,8 @@ class ArcAgent:
             "find_arrow_and_draw_line",
             "paint_diagonal_rays", "paint_straight_rays", "paint_all_rays",
             "cut_out_inner_box_from_corners",
-            "shoot_lines_by_color"
+            "shoot_lines_by_color",
+            "add_bar_chart_from_block_count"
         ]
         for color in range(1, 10):
             self.rules.append(f"move_pixel_to_{color}")
@@ -239,6 +240,8 @@ class ArcAgent:
             return self.cut_out_inner_box_from_corners(grid)
         if rule_name == "shoot_lines_by_color":
             return self.shoot_lines_by_color(grid)
+        if rule_name == "add_bar_chart_from_block_count":
+            return self.add_bar_chart_from_block_count(grid)
 
         return None
 
@@ -1466,3 +1469,8 @@ class ArcAgent:
                     line_directions[color] = []
                 line_directions[color].append(direction)
             return line_directions
+
+    def add_bar_chart_from_block_count(self, grid):
+        #81c0276b: look at the dividier klines and find the colored block in each section. count the number of those colored blocks amd draw a bar chart
+
+        background = self.background(grid)
