@@ -1516,3 +1516,27 @@ class ArcAgent:
     def rings_and_specks(self, grid):
         #f35d900a: there ar4 four pixels in the corner of the grid with opposite colors. each pixel gets a 3x3 ring of the other color, and dotted lines connect
         background = self.background(grid)
+        pixels = np.argwhere(grid != background)
+        if len(pixels) != 4:
+            return None
+
+        top, bottom, left, right = self.bounding_box(grid != background)
+        if top == bottom or left == right:
+            return None  #if theyre all on one row or column its not a rectangle
+        corners = [grid[top, left], grid[top, right], grid[bottom, left], grid[bottom, right]]
+        if any(corner == background for corner in corners):
+            return None
+        rows, columns = [top, bottom], [left, right]
+
+        colors = self.grab_colors_except_background_color(grid, background)
+        if len(colors) != 2:
+            return None
+        other_color = {colors[0]: colors[1], colors[1]: colors[0]}
+        result = grid.copy()
+
+        for col in self.dotted_positions(left, right):
+            result[top, col] = 10  #top edge
+            result[bottom, col] = 10  #bottom edge
+        for row in self.dotted_positions(top, bottom):
+            result[row, left] = 10  #left edge
+            result[row, right] = 10  #right edge
