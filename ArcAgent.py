@@ -1430,7 +1430,7 @@ class ArcAgent:
             row, col = row + row_change, col + col_change
         return cells
 
-    def learn_line_drections(self, grid):
+    def learn_line_directions(self, training):
 
         diagonals = [(-1, -1), (-1, 1), (1, -1), (1, 1)]  #up-left, up-right, down-left, down-right
         working_lines = set()
@@ -1443,6 +1443,26 @@ class ArcAgent:
             for shape, color in self.grab_single_color_shapes(train_input, background):
                 color = int(color)
                 for row_change, col_change in diagonals:
-                    cells = self.ray_cells(train_input, shape, row_change, col_change)
+                    cells = self.line_cells(train_input, shape, row_change, col_change)
                     if len(cells) == 0:
                         continue
+
+                    line_is_there = True
+                    for row, col in cells:
+                        if train_output[row, col] != color:
+                            line_is_there = False
+                            break
+
+                    pair = (color, (row_change, col_change))
+                    if line_is_there:
+                        working_lines.add(pair)
+                    else:
+                        bad_lines.add(pair)
+
+                ##keep the pairs that worked and were never ruled out, grouped by color
+            line_directions = {}
+            for color, direction in working_lines - bad_lines:
+                if color not in line_directions:
+                    line_directions[color] = []
+                line_directions[color].append(direction)
+            return line_directions
