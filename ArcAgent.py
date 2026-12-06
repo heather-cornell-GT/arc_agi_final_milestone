@@ -1287,6 +1287,9 @@ class ArcAgent:
                 result[row, col] = color
 
 
+    #################
+    #b94a9452 and f76d97a5
+    ################
     def learn_color_role_mapping(self, training, rule_name):
         #same idea as learn_color_map, but it learns roles instead of colors, like "the most common color becomes the second most common color"
         role_map = {}
@@ -1336,3 +1339,32 @@ class ArcAgent:
         for rank, (how_many, color) in enumerate(all_other_colors):
             roles[color] = ("rank", rank)
         return roles
+
+    def find_all_colors(self, training, test_input):
+        #grab the colors that show up in EVERY input grid --training inputs and the test input
+        colors = set(np.unique(test_input).tolist())
+        for train_input, train_output in training:
+            colors = colors & set(np.unique(train_input).tolist())
+        return colors
+
+    def try_matching_color_role(self, answer, role_map, test_input):
+        #turn the learned roles back into real colors using the test input's own roles
+        roles = self.color_roles(test_input)
+        color_for_role = {}
+        for color, role in roles.items():
+            color_for_role[role] = color
+
+        result = answer.copy()
+        for color in np.unique(answer).tolist():
+            role = self.role_of(color, roles)
+            if role not in role_map:
+                continue  #never saw this role in trainin
+            unseen_role = role_map[role]
+            if unseen_role[0] == "same":
+                new_color = unseen_role[1]
+            elif unseen_role in color_for_role:
+                new_color = color_for_role[unseen_role]
+            else:
+                return None  #the test grid doesn't have a color for this role
+            result[answer == color] = new_color
+        return result
