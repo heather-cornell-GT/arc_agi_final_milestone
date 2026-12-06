@@ -59,6 +59,7 @@ class ArcAgent:
             "count_colors_and_draw_bar_chart",
             "find_arrow_and_draw_line",
             "paint_diagonal_rays", "paint_straight_rays", "paint_all_rays",
+            "cut_out_inner_box_from_corners"
         ]
         for color in range(1, 10):
             self.rules.append(f"move_pixel_to_{color}")
@@ -230,6 +231,9 @@ class ArcAgent:
         if rule_name.startswith("paint_"):
             which = rule_name.replace("paint_", "").replace("_rays","")  # "paint_diagonal_rays" -> "diagonal"  # "diagonal", "straight" or "all"
             return self.paint_from_pixels(grid, which)
+        if rule_name == "cut_out_inner_box_from_corners":
+            return self.cut_out_inner_box_from_corners(self, grid)
+
         return None
 
     def rule_works(self, training, rule_name):
@@ -1368,3 +1372,10 @@ class ArcAgent:
                 return None  #the test grid doesn't have a color for this role
             result[answer == color] = new_color
         return result
+
+    def cut_out_inner_box_from_corners(self, grid):
+        #3de23699: has four pixels of one color in each corner, and removes the inner box not including the edges with the pixel colors
+        for color in np.unique(grid):
+            corner_pixels = (grid == color)
+            if corner_pixels.sum() != 4:
+                continue
