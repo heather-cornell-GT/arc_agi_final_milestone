@@ -630,10 +630,7 @@ class ArcAgent:
             object_sizes.append(size)
         biggest_object = object_sizes.index(max(object_sizes)) + 1
         rows, cols = np.nonzero(labels == biggest_object)
-        top = rows.min()  #highest row the object reaches
-        bottom = rows.max()  #lowest row
-        left = cols.min()  #leftmost column
-        right = cols.max()   ##rightmost column
+        top, bottom, left, right = self.bounding_box(labels == biggest_object)
 
         picture = grid[top:bottom + 1, left:right + 1]
         colors_in_picture = set(np.unique(picture))
@@ -660,8 +657,7 @@ class ArcAgent:
         labels, count = ndimage.label(grid != background, structure=surrounding_pixels)
         pixel_boxes = []
         for n in range(1, count + 1):
-            rows, cols = np.nonzero(labels == n)
-            pixel_boxes.append((rows.min(), rows.max(), cols.min(), cols.max()))
+            pixel_boxes.append(self.bounding_box(labels == n))
 
         result = grid.copy()
 
@@ -861,11 +857,7 @@ class ArcAgent:
         else:
             frame, inner = second, first
 
-        rows, cols = np.nonzero(grid == frame)
-        top = rows.min()
-        bottom = rows.max()
-        left = cols.min()
-        right = cols.max()
+        top, bottom, left, right = self.bounding_box(grid == frame)
 
         is_grid_top_solid_color = self.is_solid(grid[top, left:right + 1], frame)
         is_bottom_top_solid_color= self.is_solid(grid[bottom, left:right + 1], frame)
@@ -901,10 +893,7 @@ class ArcAgent:
         #helper function for drag_inner_pixel_outside
         rows, cols = np.nonzero(grid == color)  # row numbers and column numbers of those pixels
 
-        top = rows.min()
-        bottom = rows.max()
-        left = cols.min()
-        right = cols.max()
+        top, bottom, left, right = self.bounding_box(grid == color)
 
         height = bottom - top + 1
         width = right - left + 1
@@ -946,7 +935,7 @@ class ArcAgent:
             outline, marker = second_color, first_color
 
         rows, cols= np.nonzero(grid == outline)
-        top, bottom, left, right = rows.min(), rows.max(), cols.min(), cols.max()
+        top, bottom, left, right = self.bounding_box(grid == outline)
 
         inside = grid[top:bottom + 1, left:right + 1]
         count = int(np.sum(inside == marker))##cvount the amount of markers in that oute4r box
@@ -1106,8 +1095,8 @@ class ArcAgent:
                     continue
                 frames_found += 1
 
-                box_rows, box_cols = ndimage.find_objects(labels)[number - 1]
-                box = result[box_rows, box_cols]  #
+                top, bottom, left, right = self.bounding_box(shape)
+                box = result[top:bottom + 1, left:right + 1]
                 original = box.copy()
 
                 ##copy the picture from its 3 mirror images into any empty cell
@@ -1377,5 +1366,21 @@ class ArcAgent:
         #3de23699: has four pixels of one color in each corner, and removes the inner box not including the edges with the pixel colors
         for color in np.unique(grid):
             corner_pixels = (grid == color)
-            if corner_pixels.sum() != 4:
+            if corner_pixels.sum() != 4: ## need exactly four corner color pixels to solve this problem
                 continue
+
+            top, bottom, left, right = self.bounding_box(corner_pixels)
+            corners = [grid[top, left], grid[top, right], grid[bottom, left], grid[bottom, right]]
+            if any(corner != color for corner in corners):
+                continue
+
+            inside = grid[top + 1:bottom, left + 1:right]  # +1 / no +1 skips the corner rows and columns
+            if inside.size == 0:
+                continue
+            self.log(f"crop_inside_corners: corner color {color}, cropped {inside.shape[0]}x{inside.shape[1]}")
+        return inside.copy()
+
+    def bounding_box(self, mask):
+        ##top, bottom, left, right of the smallest box around every True cell in mask
+        rows, cols = np.nonzero(mask)
+        return rows.min(), rows.max(), cols.min(), cols.max()
