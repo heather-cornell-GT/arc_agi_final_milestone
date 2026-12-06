@@ -59,7 +59,8 @@ class ArcAgent:
             "count_colors_and_draw_bar_chart",
             "find_arrow_and_draw_line",
             "paint_diagonal_rays", "paint_straight_rays", "paint_all_rays",
-            "cut_out_inner_box_from_corners"
+            "cut_out_inner_box_from_corners",
+            "shoot_lines_by_color"
         ]
         for color in range(1, 10):
             self.rules.append(f"move_pixel_to_{color}")
@@ -67,6 +68,7 @@ class ArcAgent:
             self.rules.append(f"add_path_starting_at_{color}")
         self.all_colors = set()
         self.touching_pixels = np.ones((3, 3), dtype=bool)
+        self.line_directions = {}
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
 
@@ -115,6 +117,7 @@ class ArcAgent:
         self.factor = self.find_factor_value(training)
         self.output_shape = self.find_output_shape(training)
         self.all_colors = self.find_all_colors(training, test_input)
+        self.line_directions = self.learn_line_directions(training)
         self.current_rule = "setup"
         self.log("inferred factor:", self.factor)
 
@@ -234,6 +237,8 @@ class ArcAgent:
             return self.paint_from_pixels(grid, which)
         if rule_name == "cut_out_inner_box_from_corners":
             return self.cut_out_inner_box_from_corners(grid)
+        if rule_name == "shoot_lines_by_color":
+            return self.shoot_lines_by_color(grid)
 
         return None
 
@@ -1381,3 +1386,46 @@ class ArcAgent:
 
     def enclosed_cells(self, shape):
         return ndimage.binary_fill_holes(shape) & ~shape
+
+    def shoot_lines_by_color(self, grid):
+        #5c0a986e: every shape shoots diagonal rays in the direction(s) learned for its color"""
+        if not self.line_directions:
+            return None
+
+        background = self.background(grid)
+        result = grid.copy()
+        lines_drawn = 0
+        for shape, color in self.grab_single_color_shapes(grid, background):
+            for row_change, col_change in self.line_directions.get(int(color), []):
+                for row, col in self.line_cells(grid, shape, row_change, col_change):
+                    result[row, col] = color
+                lines_drawn += 1
+        if lines_drawn == 0:
+            return None
+        self.log(f"shoot_rays_by_color: learned {self.line_directions}, drew {lines_drawn} ray(s)")
+        return result
+
+
+    def line_cells(self, grid,  shape, row_change, col_change):
+
+        background = self.background(grid)
+        top, bottom, left, right = self.bounding_box(shape)
+
+        #pick the corner the line leaves from
+        if row_change < 0:
+            row = top  #going up: leave from the top edge
+        else:
+            row = bottom  #going down: leave from the bottom edge
+        if col_change < 0:
+            col = left  #going left: leave from the left edge
+        else:
+            col = right  #going right: leave from the right edge
+
+        rows, cols = grid.shape
+        cells = []
+        row, col = row + row_change, col + col_change
+        while self.inside_grid(row, col, rows, cols):
+            if grid[row, col] == background:
+                cells.append((row, col))
+            row, col = row + row_change, col + col_change
+        return cells
