@@ -64,6 +64,7 @@ class ArcAgent:
             self.rules.append(f"move_pixel_to_{color}")
         for color in range(1, 10):
             self.rules.append(f"add_path_starting_at_{color}")
+        self.all_colors = set()
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
 
@@ -111,6 +112,7 @@ class ArcAgent:
 
         self.factor = self.find_factor_value(training)
         self.output_shape = self.find_output_shape(training)
+        self.all_colors = self.find_all_colors(training, test_input)
         self.current_rule = "setup"
         self.log("inferred factor:", self.factor)
 
@@ -127,6 +129,16 @@ class ArcAgent:
                     if answer is not None:
                         answer = self.change_out_colors(answer, color_map)
                         self.add_answer(predictions, answer)
+                else:
+                #the literal color map failed, so try matching colors by their ROLE instead
+                role_map = self.learn_color_role_mapping(training, rule_name)
+                if role_map is not None:
+                    answer = self.apply_rule(rule_name, test_input)
+                    if answer is not None:
+                        answer = self.try_matching_color_role(answer, role_map, test_input)
+                        if answer is not None:
+                            self.log("passes with role map", role_map)
+                            self.add_answer(predictions, answer)
         self.current_rule = "result"
         if not predictions:
             self.log("NO rule worked -> returning an empty list")
@@ -216,14 +228,12 @@ class ArcAgent:
             start_color = int(rule_name.replace("add_path_starting_at_", ""))  # "draw_path_from_1" -> 1
             return self.add_path_starting_at_(grid, start_color)
         if rule_name.startswith("paint_"):
-            which = rule_name.replace("paint_", "")  # "diagonal", "straight" or "all"
+            which = rule_name.replace("paint_", "").replace("_rays","")  # "paint_diagonal_rays" -> "diagonal"  # "diagonal", "straight" or "all"
             return self.paint_from_pixels(grid, which)
         return None
 
     def rule_works(self, training, rule_name):
-        """
-        check if the rule gives the right output, and if so, reutrn true
-        """
+        ##check if the rule gives the right output, and if so, reutrn true
         for train_input, train_output in training:
             answer = self.apply_rule(rule_name, train_input)
             if answer is None:
@@ -234,9 +244,7 @@ class ArcAgent:
         return True
 
     def add_answer(self, predictions, answer):
-        """
-        add the answer to the predictions list as long as it isnt empty
-        """
+        #add the answer to the predictions list as long as it isnt empty
         if answer is None:
             return
         for existing in predictions:
@@ -1253,11 +1261,48 @@ class ArcAgent:
             directions = straight
         else:
             directions = diagonal + straight
-
         result = grid.copy()
         pixels = np.argwhere(grid != background)
         if len(pixels) == 0:
             return None
 
+
+        for start_row, start_col in pixels:
+            color = grid[start_row, start_col]
+            for row_change, col_change in directions:
+                self.draw_ray(grid, result, start_row, start_col, row_change, col_change, color)
+        self.log(f"paint_from_pixels: {len(pixels)} pixel(s), {direction} directions")
         return result
 
+    def draw_ray(self, grid, result, start_row, start_col, row_change, col_change, color):
+        #draw a line of 'color' from just past (start_row, start_col) to the edge, only on empty cells
+        background = self.background(grid)
+        rows, cols = grid.shape
+        for distance in range(1, max(rows, cols)):  # 1 step away, 2 steps away, ...
+            row = start_row + distance * row_change
+            col = start_col + distance * col_change
+            if row < 0 or row >= rows or col < 0 or col >= cols:
+                break  # fell off the grid: this ray is done
+            if grid[row, col] == background:
+                result[row, col] = color
+
+
+    def learn_color_role_mapping(self, training, rule_name):
+        #same idea as learn_color_map, but it learns roles instead of colors, like "the most common color becomes the second most common color"
+        role_map = {}
+        for train_input, train_output in training:
+            answer = self.apply_rule(rule_name, train_input)
+            if answer is None or answer.shape != train_output.shape:
+                return None
+
+        return role_map
+
+    def color_roles(self, grid):
+        """give every color in an input grid a 'role' instead of a fixed number:
+          - colors that are in every input keep their real number:  ("same", 5)
+          - every other color is ranked by how many cells it covers: ("rank", 0) = the most common one,
+            ("rank", 1) = the second most common one, and so on
+        """
+        roles = {}
+        for color in self.all_colors:
+            roles[color] = ("same", color)
