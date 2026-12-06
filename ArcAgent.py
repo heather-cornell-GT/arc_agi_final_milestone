@@ -1429,3 +1429,20 @@ class ArcAgent:
                 cells.append((row, col))
             row, col = row + row_change, col + col_change
         return cells
+
+    def learn_line_drections(self, grid):
+
+        diagonals = [(-1, -1), (-1, 1), (1, -1), (1, 1)]  #up-left, up-right, down-left, down-right
+        working_lines = set()
+        bad_lines = set()
+
+        for train_input, train_output in training:
+            if train_input.shape != train_output.shape:
+                return {}
+            background = self.background(train_input)
+            for shape, color in self.grab_single_color_shapes(train_input, background):
+                color = int(color)
+                for row_change, col_change in diagonals:
+                    cells = self.ray_cells(train_input, shape, row_change, col_change)
+                    if len(cells) == 0:
+                        continue
