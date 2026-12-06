@@ -66,6 +66,7 @@ class ArcAgent:
         for color in range(1, 10):
             self.rules.append(f"add_path_starting_at_{color}")
         self.all_colors = set()
+        self.touching_pixels = np.ones((3, 3), dtype=bool)
         self.factor = None   #(rows, cols) scale factor, grabbing from the training pairs so we can rescale later
 
 
@@ -232,7 +233,7 @@ class ArcAgent:
             which = rule_name.replace("paint_", "").replace("_rays","")  # "paint_diagonal_rays" -> "diagonal"  # "diagonal", "straight" or "all"
             return self.paint_from_pixels(grid, which)
         if rule_name == "cut_out_inner_box_from_corners":
-            return self.cut_out_inner_box_from_corners(self, grid)
+            return self.cut_out_inner_box_from_corners(grid)
 
         return None
 
@@ -629,7 +630,6 @@ class ArcAgent:
             size = object_cells.sum()
             object_sizes.append(size)
         biggest_object = object_sizes.index(max(object_sizes)) + 1
-        rows, cols = np.nonzero(labels == biggest_object)
         top, bottom, left, right = self.bounding_box(labels == biggest_object)
 
         picture = grid[top:bottom + 1, left:right + 1]
@@ -844,10 +844,7 @@ class ArcAgent:
         ##f8a8fe49
         background = self.background(grid)
 
-        colors = []
-        for unique_color in np.unique(grid):
-            if unique_color != background:  #skip the black background
-                colors.append(int(unique_color))
+        colors = self.grab_colors_except_background_color(grid, background)
         if len(colors) != 2:
             return None
 
@@ -863,7 +860,7 @@ class ArcAgent:
         is_bottom_top_solid_color= self.is_solid(grid[bottom, left:right + 1], frame)
         is_left_top_solid_color= self.is_solid(grid[top:bottom + 1, left], frame)
         is_right_top_solid_color= self.is_solid(grid[top:bottom + 1, right], frame)
-        horizontal_solid_colors = is_bottom_top_solid_color and is_bottom_top_solid_color
+        horizontal_solid_colors = is_grid_top_solid_color and is_bottom_top_solid_color
         vertical_solid_colors = is_left_top_solid_color and is_right_top_solid_color
 
         if horizontal_solid_colors == vertical_solid_colors:
@@ -921,10 +918,7 @@ class ArcAgent:
         if self.output_shape is None:
             return None
         background = self.background(grid)
-        colors_in_grid = []
-        for c in np.unique(grid):
-            if c != background:
-                colors_in_grid.append(int(c))
+        colors_in_grid = self.grab_colors_except_background_color(grid, background)
         if len(colors_in_grid) != 2:
             return None
 
@@ -1040,29 +1034,20 @@ class ArcAgent:
 
         background = self.background(grid)
         result = np.full_like(grid, background)  # start from an empty grid
-        connecting_pixels = np.ones((3, 3), dtype=bool)
+        shape_with_single_color = self.grab_single_color_shapes(grid, background, min_size=6)
 
-        shape_with_single_color = []
-        for unique_color in np.unique(grid):
-            if unique_color == background:
-                continue
-            labels, count = ndimage.label(grid == unique_color, structure=connecting_pixels)
-            for number in range(1, count + 1):
-                shape = (labels == number)
-                if shape.sum() >= 6:  # small bits are specks, not outlines
-                    shape_with_single_color.append((shape, unique_color))
-                    result[shape] = unique_color
+        for shape, color in shape_with_single_color:
+            result[shape] = color
         if not shape_with_single_color:
             return None
 
         fill_shapes_with_speck_color = 0
         for shape, color in shape_with_single_color:
-            inside_shape = ndimage.binary_fill_holes(shape) & ~shape  #
+            inside_shape = self.enclosed_cells(shape)
             specks = grid[inside_shape]
             specks = specks[(specks != background) & (specks != color)]  #
             if len(specks) == 0:
-                continue  # open fill_shapes_with_speck_color, or nothing inside to vote
-
+                continue
             winner, _ = Counter(specks.tolist()).most_common(1)[0]  # most popular color
             result[inside_shape] = winner
             fill_shapes_with_speck_color += 1
@@ -1075,35 +1060,22 @@ class ArcAgent:
 
         background = self.background(grid)
         result = grid.copy()
-        touching_pixels = np.ones((3, 3), dtype=bool)
+        ##touching_pixels = np.ones((3, 3), dtype=bool)
         frames_found = 0
+        for shape, color in self.grab_single_color_shapes(grid, background, min_size=8):
+            if not self.enclosed_cells(shape).any():
+                 continue
+            frames_found += 1
 
-        for color in np.unique(grid):
-            if color == background:
-                continue
-            labels, count = ndimage.label(grid == color, structure=touching_pixels)
+            top, bottom, left, right = self.bounding_box(shape)
+            box = result[top:bottom + 1, left:right + 1]  # a view: writing to box writes to result
+            original = box.copy()
 
-            for number in range(1, count + 1):
-
-                shape = (labels == number)
-
-                #a frame needs at least 8 pixels and has to enclose something
-                if shape.sum() < 8:
-                    continue
-                inside = ndimage.binary_fill_holes(shape) & ~shape
-                if not inside.any():
-                    continue
-                frames_found += 1
-
-                top, bottom, left, right = self.bounding_box(shape)
-                box = result[top:bottom + 1, left:right + 1]
-                original = box.copy()
-
-                ##copy the picture from its 3 mirror images into any empty cell
-                for mirrored in (np.flipud(original), np.fliplr(original), np.rot90(original, 2)):
-                    empty = (box == background)
-                    picture = (mirrored != background) & (mirrored != color)
-                    box[empty & picture] = mirrored[empty & picture]
+            ##copy the picture from its 3 mirror images into any empty cell
+            for mirrored in (np.flipud(original), np.fliplr(original), np.rot90(original, 2)):
+                empty = (box == background)
+                picture = (mirrored != background) & (mirrored != color)
+                box[empty & picture] = mirrored[empty & picture]
 
         if frames_found == 0:
             return None
@@ -1378,9 +1350,34 @@ class ArcAgent:
             if inside.size == 0:
                 continue
             self.log(f"crop_inside_corners: corner color {color}, cropped {inside.shape[0]}x{inside.shape[1]}")
-        return inside.copy()
+            return inside.copy()
+        return None
 
     def bounding_box(self, mask):
         ##top, bottom, left, right of the smallest box around every True cell in mask
         rows, cols = np.nonzero(mask)
         return rows.min(), rows.max(), cols.min(), cols.max()
+
+    def grab_colors_except_background_color(self, grid, background):
+        #list of every color in the grid except the background
+        colors = []
+        for color in np.unique(grid):
+            if color != background:
+                colors.append(int(color))
+        return colors
+
+    def grab_single_color_shapes(self, grid, background, min_size=1):
+        #grab every one color shape in the grid
+        shapes = []
+        for color in np.unique(grid):
+            if color == background:
+                continue
+            labels, count = ndimage.label(grid == color, structure=self.touching_pixels)
+            for number in range(1, count + 1):
+                shape = (labels == number)
+                if shape.sum() >= min_size:
+                    shapes.append((shape, color))
+        return shapes
+
+    def enclosed_cells(self, shape):
+        return ndimage.binary_fill_holes(shape) & ~shape
