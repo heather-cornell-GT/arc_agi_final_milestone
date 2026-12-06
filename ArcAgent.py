@@ -1474,3 +1474,28 @@ class ArcAgent:
         #81c0276b: look at the dividier klines and find the colored block in each section. count the number of those colored blocks amd draw a bar chart
 
         background = self.background(grid)
+        dividers = self.find_divider_colors(grid, background)
+        if not dividers:
+            return None
+
+        #count the separate blocks of each color
+        counts = []
+        for color in self.grab_colors_except_background_color(grid, background):
+            if color in dividers:
+                continue  #
+            labels, how_many = ndimage.label(grid == color)
+            counts.append((how_many, color))
+        if not counts:
+            return None
+
+    def find_divider_colors(self, grid,background):
+        dividers = set()
+        for color in np.unique(grid):
+            if color == background:
+                continue
+            is_color = (grid == color)
+            full_row = is_color.all(axis=1).any()  # is there a row that is ALL this color?
+            full_col = is_color.all(axis=0).any()  # is there a column that is ALL this color?
+            if full_row or full_col:
+                dividers.add(int(color))
+        return dividers
